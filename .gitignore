@@ -1,0 +1,69 @@
+# Build outputs
+*.o
+*.elf
+*.bin
+*.hex
+*.map
+*.lst
+*.d
+
+# IDE specific
+.cproject
+.project
+.settings/
+*.launch
+.metadata/
+
+# MCUXpresso IDE
+Debug/
+Release/
+.mcuxpressoide*/
+
+# Visual Studio Code
+.vscode/
+*.code-workspace
+
+# Eclipse
+.metadata
+bin/
+tmp/
+*.tmp
+*.bak
+*.swp
+*~.nib
+local.properties
+
+# CMake
+build/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+
+# JLink
+*.jlink
+JLink*.log
+
+# OpenOCD
+openocd.log
+
+# Logs
+*.log
+
+# OS specific
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Backup files
+*~
+*.orig
