@@ -1,0 +1,131 @@
+# CMakeLists.txt template for Embedded WebServer
+# Adapt this for your specific SDK and build environment
+
+cmake_minimum_required(VERSION 3.13)
+
+# Project name and version
+project(embedded_webserver VERSION 1.0.0 LANGUAGES C ASM)
+
+# Set C standard
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+
+# MCU configuration
+set(MCU_FAMILY "MIMXRT1052")
+set(MCU_CORE "cortex-m7")
+
+# Paths (adjust these for your environment)
+set(SDK_ROOT "${CMAKE_SOURCE_DIR}/../MCUXpresso_SDK" CACHE PATH "Path to NXP SDK")
+set(FREERTOS_DIR "${SDK_ROOT}/rtos/freertos" CACHE PATH "Path to FreeRTOS")
+set(LWIP_DIR "${SDK_ROOT}/middleware/lwip" CACHE PATH "Path to lwIP")
+
+# Toolchain configuration for ARM Cortex-M7
+if(CMAKE_C_COMPILER_ID MATCHES "GNU")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mcpu=${MCU_CORE}")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mthumb")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mfloat-abi=hard")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mfpu=fpv5-d16")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -Wextra")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -ffunction-sections -fdata-sections")
+
+    # Debug/Release flags
+    set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -O0 -g3")
+    set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -O2 -g")
+
+    # Linker flags
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -mcpu=${MCU_CORE}")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -mthumb")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -mfloat-abi=hard")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -mfpu=fpv5-d16")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -specs=nano.specs")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,--gc-sections")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,-Map=${PROJECT_NAME}.map")
+endif()
+
+# Generate web content header
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_SOURCE_DIR}/web_content.h
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/generate_web_content.py
+    DEPENDS
+        ${CMAKE_CURRENT_SOURCE_DIR}/index.html
+        ${CMAKE_CURRENT_SOURCE_DIR}/main.html
+        ${CMAKE_CURRENT_SOURCE_DIR}/generate_web_content.py
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    COMMENT "Generating web content header..."
+)
+
+# WebServer library
+add_library(webserver STATIC
+    webserver.c
+    auth.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/web_content.h
+)
+
+target_include_directories(webserver PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${FREERTOS_DIR}/include
+    ${LWIP_DIR}/src/include
+    ${LWIP_DIR}/port
+    ${SDK_ROOT}/devices/${MCU_FAMILY}
+    ${SDK_ROOT}/CMSIS/Include
+)
+
+target_compile_definitions(webserver PUBLIC
+    CPU_${MCU_FAMILY}DVL6A
+    __USE_CMSIS
+)
+
+# Example application
+add_executable(webserver_app
+    example_main.c
+)
+
+target_link_libraries(webserver_app PRIVATE
+    webserver
+    # Add your FreeRTOS library
+    # Add your lwIP library
+    # Add your SDK libraries
+)
+
+# Generate additional outputs
+add_custom_command(TARGET webserver_app POST_BUILD
+    COMMAND ${CMAKE_OBJCOPY} ARGS -O binary ${PROJECT_NAME}.elf ${PROJECT_NAME}.bin
+    COMMAND ${CMAKE_SIZE} ARGS ${PROJECT_NAME}.elf
+    COMMENT "Generating binary and showing size..."
+)
+
+# Optional: Add flash target (adjust for your programmer)
+add_custom_target(flash
+    COMMAND JLinkExe -device ${MCU_FAMILY}DVL6A -if SWD -speed 4000 -CommanderScript flash.jlink
+    DEPENDS webserver_app
+    COMMENT "Flashing to target..."
+)
+
+# Optional: Add debug target
+add_custom_target(debug
+    COMMAND arm-none-eabi-gdb ${PROJECT_NAME}.elf -ex "target remote localhost:3333"
+    DEPENDS webserver_app
+    COMMENT "Starting debugger..."
+)
+
+# Installation (if needed)
+install(TARGETS webserver
+    ARCHIVE DESTINATION lib
+    LIBRARY DESTINATION lib
+)
+
+install(FILES
+    webserver.h
+    auth.h
+    webserver_config.h
+    DESTINATION include
+)
+
+# Print configuration
+message(STATUS "Building Embedded WebServer v${PROJECT_VERSION}")
+message(STATUS "MCU Family: ${MCU_FAMILY}")
+message(STATUS "MCU Core: ${MCU_CORE}")
+message(STATUS "SDK Root: ${SDK_ROOT}")
+message(STATUS "FreeRTOS: ${FREERTOS_DIR}")
+message(STATUS "lwIP: ${LWIP_DIR}")
+message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")

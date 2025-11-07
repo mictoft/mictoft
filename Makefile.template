@@ -1,0 +1,101 @@
+# Makefile template for Embedded WebServer
+# Adapt this for your specific toolchain and build environment
+
+# Compiler and tools
+CC = arm-none-eabi-gcc
+AR = arm-none-eabi-ar
+OBJCOPY = arm-none-eabi-objcopy
+SIZE = arm-none-eabi-size
+
+# Project name
+PROJECT = webserver_app
+
+# Source files
+SOURCES = \
+    example_main.c \
+    webserver.c \
+    auth.c
+
+# Include directories
+INCLUDES = \
+    -I. \
+    -I$(FREERTOS_DIR)/include \
+    -I$(LWIP_DIR)/include \
+    -I$(SDK_DIR)/devices/MIMXRT1052 \
+    -I$(SDK_DIR)/CMSIS/Include
+
+# Compiler flags for Cortex-M7
+CFLAGS = \
+    -mcpu=cortex-m7 \
+    -mthumb \
+    -mfloat-abi=hard \
+    -mfpu=fpv5-d16 \
+    -O2 \
+    -g \
+    -Wall \
+    -Wextra \
+    -ffunction-sections \
+    -fdata-sections \
+    $(INCLUDES)
+
+# Linker flags
+LDFLAGS = \
+    -mcpu=cortex-m7 \
+    -mthumb \
+    -mfloat-abi=hard \
+    -mfpu=fpv5-d16 \
+    -specs=nano.specs \
+    -Wl,--gc-sections \
+    -Wl,-Map=$(PROJECT).map
+
+# Libraries
+LIBS = \
+    -lfreertos \
+    -llwip \
+    -lm \
+    -lc \
+    -lnosys
+
+# Object files
+OBJECTS = $(SOURCES:.c=.o)
+
+# Default target
+all: $(PROJECT).elf $(PROJECT).bin
+
+# Compile C files
+%.o: %.c
+	$(CC) $(CFLAGS) -c $< -o $@
+
+# Link
+$(PROJECT).elf: $(OBJECTS)
+	$(CC) $(LDFLAGS) $(OBJECTS) $(LIBS) -o $@
+	$(SIZE) $@
+
+# Create binary
+$(PROJECT).bin: $(PROJECT).elf
+	$(OBJCOPY) -O binary $< $@
+
+# Generate web content header before building
+web_content.h: index.html main.html generate_web_content.py
+	python3 generate_web_content.py
+
+# Clean
+clean:
+	rm -f $(OBJECTS) $(PROJECT).elf $(PROJECT).bin $(PROJECT).map
+
+# Flash (adapt for your programmer)
+flash: $(PROJECT).bin
+	# Example for JLink
+	# JLinkExe -device MIMXRT1052xxx6A -if SWD -speed 4000 -CommanderScript flash.jlink
+
+# Debug (adapt for your debugger)
+debug: $(PROJECT).elf
+	# Example for GDB with OpenOCD
+	# arm-none-eabi-gdb $(PROJECT).elf -ex "target remote localhost:3333"
+
+.PHONY: all clean flash debug
+
+# Dependencies
+auth.o: auth.c auth.h
+webserver.o: webserver.c webserver.h auth.h web_content.h
+example_main.o: example_main.c webserver.h auth.h

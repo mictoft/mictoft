@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Embedded WebServer - WebSocket Interface</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header h1 {
+            font-size: 24px;
+        }
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #ff4444;
+        }
+        .status-indicator.connected {
+            background: #44ff44;
+        }
+        .btn-logout {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border: 1px solid white;
+            padding: 8px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-logout:hover {
+            background: rgba(255,255,255,0.3);
+        }
+        .content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 20px;
+        }
+        @media (max-width: 768px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+        }
+        .panel {
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+        }
+        .panel h2 {
+            color: #333;
+            font-size: 18px;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+        .display-box {
+            background: #1e1e1e;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+            padding: 15px;
+            border-radius: 5px;
+            height: 400px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-size: 13px;
+        }
+        .input-group {
+            margin-bottom: 15px;
+        }
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #333;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        textarea {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            resize: vertical;
+            min-height: 100px;
+        }
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        button:hover {
+            transform: translateY(-2px);
+        }
+        button:active {
+            transform: translateY(0);
+        }
+        .btn-connect {
+            background: #4CAF50;
+            color: white;
+        }
+        .btn-disconnect {
+            background: #f44336;
+            color: white;
+        }
+        .btn-send {
+            background: #2196F3;
+            color: white;
+        }
+        .btn-clear {
+            background: #9E9E9E;
+            color: white;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .info-panel {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 15px;
+        }
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            font-size: 13px;
+        }
+        .info-label {
+            color: #666;
+        }
+        .info-value {
+            color: #333;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>WebSocket Interface</h1>
+            <div class="status">
+                <div class="status-indicator" id="statusIndicator"></div>
+                <span id="statusText">Disconnected</span>
+                <button class="btn-logout" onclick="logout()">Logout</button>
+            </div>
+        </div>
+
+        <div class="content">
+            <div class="panel">
+                <h2>Send Data</h2>
+                <div class="input-group">
+                    <label for="messageInput">Message:</label>
+                    <textarea id="messageInput" placeholder="Enter message to send..."></textarea>
+                </div>
+                <div class="button-group">
+                    <button class="btn-connect" id="btnConnect" onclick="connect()">Connect</button>
+                    <button class="btn-disconnect" id="btnDisconnect" onclick="disconnect()" disabled>Disconnect</button>
+                    <button class="btn-send" id="btnSend" onclick="sendMessage()" disabled>Send</button>
+                    <button class="btn-clear" onclick="clearInput()">Clear</button>
+                </div>
+
+                <div class="info-panel">
+                    <div class="info-item">
+                        <span class="info-label">Server:</span>
+                        <span class="info-value" id="serverUrl">-</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Messages Sent:</span>
+                        <span class="info-value" id="msgSent">0</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Messages Received:</span>
+                        <span class="info-value" id="msgReceived">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2>Received Data</h2>
+                <div class="display-box" id="displayBox">[WebSocket Console]
+Ready to connect...
+</div>
+                <div class="button-group" style="margin-top: 15px;">
+                    <button class="btn-clear" onclick="clearDisplay()">Clear Display</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let msgSentCount = 0;
+        let msgReceivedCount = 0;
+
+        // Update UI elements
+        const statusIndicator = document.getElementById('statusIndicator');
+        const statusText = document.getElementById('statusText');
+        const btnConnect = document.getElementById('btnConnect');
+        const btnDisconnect = document.getElementById('btnDisconnect');
+        const btnSend = document.getElementById('btnSend');
+        const displayBox = document.getElementById('displayBox');
+        const messageInput = document.getElementById('messageInput');
+
+        function appendToDisplay(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            displayBox.textContent += `[${timestamp}] ${message}\n`;
+            displayBox.scrollTop = displayBox.scrollHeight;
+        }
+
+        function updateStatus(connected) {
+            if (connected) {
+                statusIndicator.classList.add('connected');
+                statusText.textContent = 'Connected';
+                btnConnect.disabled = true;
+                btnDisconnect.disabled = false;
+                btnSend.disabled = false;
+            } else {
+                statusIndicator.classList.remove('connected');
+                statusText.textContent = 'Disconnected';
+                btnConnect.disabled = false;
+                btnDisconnect.disabled = true;
+                btnSend.disabled = true;
+            }
+        }
+
+        function connect() {
+            const wsUrl = 'ws://' + window.location.host + '/ws';
+            document.getElementById('serverUrl').textContent = wsUrl;
+
+            appendToDisplay('Connecting to ' + wsUrl + '...');
+
+            try {
+                ws = new WebSocket(wsUrl);
+
+                ws.onopen = function(event) {
+                    appendToDisplay('>>> Connected to WebSocket server');
+                    updateStatus(true);
+                };
+
+                ws.onmessage = function(event) {
+                    msgReceivedCount++;
+                    document.getElementById('msgReceived').textContent = msgReceivedCount;
+
+                    if (typeof event.data === 'string') {
+                        appendToDisplay('<<< ' + event.data);
+                    } else {
+                        // Binary data
+                        appendToDisplay('<<< [Binary data: ' + event.data.size + ' bytes]');
+                    }
+                };
+
+                ws.onerror = function(event) {
+                    appendToDisplay('!!! WebSocket error occurred');
+                };
+
+                ws.onclose = function(event) {
+                    appendToDisplay('>>> Connection closed (code: ' + event.code + ')');
+                    updateStatus(false);
+                    ws = null;
+                };
+            } catch (error) {
+                appendToDisplay('!!! Error: ' + error.message);
+                updateStatus(false);
+            }
+        }
+
+        function disconnect() {
+            if (ws) {
+                appendToDisplay('Disconnecting...');
+                ws.close();
+                ws = null;
+            }
+        }
+
+        function sendMessage() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                appendToDisplay('!!! Not connected to server');
+                return;
+            }
+
+            const message = messageInput.value;
+            if (!message) {
+                appendToDisplay('!!! No message to send');
+                return;
+            }
+
+            try {
+                ws.send(message);
+                msgSentCount++;
+                document.getElementById('msgSent').textContent = msgSentCount;
+                appendToDisplay('>>> ' + message);
+            } catch (error) {
+                appendToDisplay('!!! Send error: ' + error.message);
+            }
+        }
+
+        function clearDisplay() {
+            displayBox.textContent = '[WebSocket Console]\n';
+        }
+
+        function clearInput() {
+            messageInput.value = '';
+        }
+
+        function logout() {
+            if (ws) {
+                ws.close();
+            }
+            sessionStorage.removeItem('sessionToken');
+            window.location.href = '/';
+        }
+
+        // Check authentication on page load
+        window.onload = function() {
+            const token = sessionStorage.getItem('sessionToken');
+            if (!token) {
+                // Not authenticated, redirect to login
+                window.location.href = '/';
+            }
+        };
+
+        // Handle Enter key in textarea
+        messageInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                sendMessage();
+                e.preventDefault();
+            }
+        });
+    </script>
+</body>
+</html>
